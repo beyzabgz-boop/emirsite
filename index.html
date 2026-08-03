@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Who Found It? — A Dictionary of Medical Eponyms</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --bg: #f7f3ea;
+    --paper: #fffdf8;
+    --ink: #2b2620;
+    --ink-soft: #5c5346;
+    --line: #ded4c0;
+    --accent: #7a2e2e;
+    --accent-soft: #a8514f;
+    --gold: #a9812f;
+    --sidebar-w: 280px;
+    --radius: 6px;
+    font-family: "Georgia", "Iowan Old Style", serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family: Georgia, 'Iowan Old Style', serif;
+  }
+  header.site-header{
+    background:var(--paper);
+    border-bottom:2px solid var(--accent);
+    padding:14px 24px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  .brand{
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+  }
+  .brand h1{
+    font-size:26px;
+    margin:0;
+    letter-spacing:0.5px;
+    color:var(--accent);
+  }
+  .brand span.tagline{
+    font-size:13px;
+    color:var(--ink-soft);
+    font-style:italic;
+  }
+  .search-wrap{
+    flex:1;
+    max-width:340px;
+    min-width:180px;
+  }
+  #searchBox{
+    width:100%;
+    padding:9px 12px;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    background:var(--paper);
+    font-family: inherit;
+    font-size:14px;
+    color:var(--ink);
+  }
+  #searchBox:focus{
+    outline:none;
+    border-color:var(--accent-soft);
+  }
+  .tabs{
+    display:flex;
+    gap:4px;
+    background:var(--paper);
+    border-bottom:1px solid var(--line);
+    padding:0 24px;
+  }
+  .tab-btn{
+    border:none;
+    background:transparent;
+    font-family:inherit;
+    font-size:14px;
+    color:var(--ink-soft);
+    padding:12px 16px;
+    cursor:pointer;
+    border-bottom:3px solid transparent;
+    letter-spacing:0.3px;
+  }
+  .tab-btn:hover{ color:var(--ink); }
+  .tab-btn.active{
+    color:var(--accent);
+    border-bottom-color:var(--accent);
+    font-weight:bold;
+  }
+  .layout{
+    display:flex;
+    min-height:calc(100vh - 66px);
+  }
+  nav.sidebar{
+    width:var(--sidebar-w);
+    flex-shrink:0;
+    background:var(--paper);
+    border-right:1px solid var(--line);
+    padding:10px 0;
+    overflow-y:auto;
+  }
+  .sidebar-label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    color:var(--ink-soft);
+    padding:6px 18px;
+  }
+  .person-item{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:10px 18px;
+    cursor:pointer;
+    border-left:3px solid transparent;
+    transition:background 0.15s, border-color 0.15s;
+  }
+  .person-item:hover{ background:#f1e9d8; }
+  .person-item.active{
+    background:#f1e4d2;
+    border-left-color:var(--accent);
+  }
+  .avatar{
+    width:36px;
+    height:36px;
+    border-radius:50%;
+    background:linear-gradient(135deg,var(--accent-soft),var(--accent));
+    color:#fff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:13px;
+    font-weight:bold;
+    flex-shrink:0;
+  }
+  img.avatar, img.detail-avatar{
+    object-fit:cover;
+  }
+  .person-item .p-name{
+    font-size:14.5px;
+    line-height:1.25;
+  }
+  .person-item .p-years{
+    font-size:12px;
+    color:var(--ink-soft);
+    display:block;
+  }
+  main.content{
+    flex:1;
+    padding:30px 40px;
+    overflow-y:auto;
+  }
+  .empty-state{
+    color:var(--ink-soft);
+    font-style:italic;
+    margin-top:60px;
+    text-align:center;
+  }
+  .detail-header{
+    display:flex;
+    gap:20px;
+    align-items:center;
+    border-bottom:2px solid var(--line);
+    padding-bottom:16px;
+    margin-bottom:20px;
+  }
+  .detail-avatar{
+    width:78px;
+    height:78px;
+    border-radius:50%;
+    background:linear-gradient(135deg,var(--accent-soft),var(--accent));
+    color:#fff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:26px;
+    font-weight:bold;
+    flex-shrink:0;
+    box-shadow:0 2px 6px rgba(0,0,0,0.15);
+  }
+  .detail-header h2{
+    margin:0 0 4px 0;
+    font-size:30px;
+    color:var(--ink);
+  }
+  .detail-meta{
+    color:var(--ink-soft);
+    font-size:14.5px;
+  }
+  .detail-meta strong{ color:var(--accent); }
+  section.block{
+    margin-bottom:28px;
+  }
+  section.block h3{
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    color:var(--gold);
+    border-bottom:1px solid var(--line);
+    padding-bottom:6px;
+    margin-bottom:14px;
+  }
+  .bio-text{
+    font-size:16px;
+    line-height:1.7;
+    color:var(--ink);
+    max-width:760px;
+  }
+  .eponym-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+    gap:14px;
+  }
+  .eponym-card{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-left:4px solid var(--accent);
+    border-radius:var(--radius);
+    padding:14px 16px;
+  }
+  .eponym-card h4{
+    margin:0 0 6px 0;
+    font-size:15.5px;
+    color:var(--accent);
+  }
+  .eponym-card p{
+    margin:0;
+    font-size:13.5px;
+    color:var(--ink-soft);
+    line-height:1.5;
+  }
+  #map{
+    height:320px;
+    border-radius:var(--radius);
+    border:1px solid var(--line);
+  }
+  .map-legend{
+    display:flex;
+    gap:18px;
+    margin-top:8px;
+    font-size:13px;
+    color:var(--ink-soft);
+    flex-wrap:wrap;
+  }
+  .legend-dot{
+    display:inline-block;
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    margin-right:5px;
+    vertical-align:middle;
+  }
+  .dot-birth{ background:#2f6b4f; }
+  .dot-work{ background:var(--accent); }
+  .source-note{
+    font-size:12px;
+    color:var(--ink-soft);
+    font-style:italic;
+    margin-top:6px;
+  }
+  @media (max-width:720px){
+    .layout{ flex-direction:column; }
+    nav.sidebar{ width:100%; border-right:none; border-bottom:1px solid var(--line); }
+    main.content{ padding:20px; }
+  }
+
+  /* --- Timeline map view --- */
+  .timeline-layout{
+    padding:24px 40px;
+  }
+  .timeline-controls{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px 22px;
+    margin-bottom:16px;
+  }
+  .timeline-title{
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    color:var(--gold);
+    margin-bottom:12px;
+  }
+  .year-row{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-bottom:10px;
+  }
+  .year-row label{
+    width:56px;
+    flex-shrink:0;
+    font-size:14px;
+    color:var(--ink-soft);
+  }
+  .year-row input[type=range]{
+    flex:1;
+    accent-color:var(--accent);
+  }
+  .year-row .year-value{
+    width:56px;
+    flex-shrink:0;
+    text-align:right;
+    font-weight:bold;
+    color:var(--accent);
+    font-size:15px;
+  }
+  .presets{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-top:8px;
+  }
+  .preset-btn{
+    border:1px solid var(--line);
+    background:var(--bg);
+    color:var(--ink-soft);
+    font-family:inherit;
+    font-size:12.5px;
+    padding:5px 11px;
+    border-radius:20px;
+    cursor:pointer;
+  }
+  .preset-btn:hover{
+    border-color:var(--accent-soft);
+    color:var(--accent);
+  }
+  .timeline-summary{
+    font-size:13.5px;
+    color:var(--ink-soft);
+    margin-bottom:10px;
+    font-style:italic;
+  }
+  #timelineMap{
+    height:480px;
+    border-radius:var(--radius);
+    border:1px solid var(--line);
+  }
+  .spot-tooltip{
+    font-family: Georgia, serif;
+    font-size:13px;
+    line-height:1.5;
+  }
+  .spot-tooltip b{ color:var(--accent); }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <h1>Who Found It?</h1>
+    <span class="tagline">Surgeons, physicians, and the eponyms they left behind</span>
+  </div>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchBox" type="text" placeholder="Search a name or eponym… (e.g. Galen, Douglas)" />
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" id="tabBio" onclick="switchTab('bio')">Biographies</button>
+  <button class="tab-btn" id="tabTimeline" onclick="switchTab('timeline')">Timeline Map</button>
+</div>
+
+<div id="setupBanner" style="display:none; margin:16px 24px; padding:14px 18px; background:#fff3e0; border:1px solid #e0a94f; border-radius:6px; font-size:13.5px; color:#5c4a1f; line-height:1.6;"></div>
+
+<div class="layout" id="bioLayout">
+  <nav class="sidebar">
+    <div class="sidebar-label" id="peopleCountLabel">People</div>
+    <div id="personList"></div>
+  </nav>
+
+  <main class="content" id="content">
+    <div class="empty-state">Loading…</div>
+  </main>
+</div>
+
+<div class="timeline-layout" id="timelineLayout" style="display:none;">
+  <div class="timeline-controls">
+    <div class="timeline-title">Select a time range</div>
+    <div class="year-row">
+      <label>From</label>
+      <input type="range" id="yearFrom" min="100" max="2000" value="1800" step="1">
+      <span class="year-value" id="yearFromValue">1800</span>
+    </div>
+    <div class="year-row">
+      <label>To</label>
+      <input type="range" id="yearTo" min="100" max="2000" value="1900" step="1">
+      <span class="year-value" id="yearToValue">1900</span>
+    </div>
+    <div class="presets">
+      <button class="preset-btn" onclick="setPreset(100,300)">Antiquity (100–300)</button>
+      <button class="preset-btn" onclick="setPreset(1650,1750)">1650–1750</button>
+      <button class="preset-btn" onclick="setPreset(1800,1900)">1800–1900</button>
+      <button class="preset-btn" onclick="setPreset(1850,1950)">1850–1950</button>
+      <button class="preset-btn" onclick="setPreset(100,2000)">Full range</button>
+    </div>
+  </div>
+  <div class="timeline-summary" id="timelineSummary"></div>
+  <div id="timelineMap"></div>
+</div>
+
+<script>
+// Shown only until a real Google Sheet is connected, or if the sheet can't be reached.
+const FALLBACK_PEOPLE = [
+  {
+    "id": "galen", "name": "Galen of Pergamon", "initials": "G", "years": "129 – 200",
+    "field": "Greek physician-philosopher · Roman Empire",
+    "birthYear": 129, "workStart": 162, "workEnd": 199,
+    "birth": { "lat": 39.1105, "lng": 27.1783, "label": "Pergamon (modern Bergama, Turkey)" },
+    "work": { "lat": 41.9028, "lng": 12.4964, "label": "Rome — physician to the imperial court" },
+    "bio": "Born in Pergamon, Galen first served as physician to the gladiators, gaining unparalleled hands-on experience with trauma and wound care. He later worked in Rome, treating several emperors including Marcus Aurelius. His anatomical work and systematization of humoral theory shaped European and Islamic medical education for roughly fifteen centuries.",
+    "eponyms": [
+      { "name": "Vein of Galen (vena magna cerebri)", "desc": "The great cerebral vein, the main draining trunk of the brain's deep venous system." },
+      { "name": "Galen's Anastomosis", "desc": "The communicating branch between nerves supplying the larynx." }
+    ],
+    "sources": ["Springer - The Roman Empire legacy of Galen (129-200 AD)", "PubMed - Galen and his anatomic eponym: vein of Galen"]
+  },
+  {
+    "id": "rokitansky", "name": "Carl von Rokitansky", "initials": "R", "years": "1804 – 1878",
+    "field": "Austrian pathologist · Vienna School",
+    "birthYear": 1804, "workStart": 1827, "workEnd": 1875,
+    "birth": { "lat": 50.2092, "lng": 15.8328, "label": "Hradec Kralove (Koniggratz), Bohemia" },
+    "work": { "lat": 48.2082, "lng": 16.3738, "label": "Vienna — Institute of Pathological Anatomy" },
+    "bio": "Born in Bohemia, Rokitansky became a founder of pathological anatomy at the University of Vienna and gave rise to the 'Vienna School' of pathology. He personally performed over 30,000 autopsies across a 45-year career and published an influential three-volume handbook of pathological anatomy in 1846.",
+    "eponyms": [
+      { "name": "Rokitansky Syndrome (Mayer-Rokitansky-Kuster-Hauser syndrome)", "desc": "Congenital absence/underdevelopment of the vagina and uterus, with normal ovaries." },
+      { "name": "Rokitansky-Aschoff Sinuses", "desc": "Outpouchings of gallbladder mucosa into the muscular layer, seen in chronic cholecystitis." },
+      { "name": "Rokitansky Nodule", "desc": "The solid protrusion within an ovarian teratoma where teeth, hair, etc. cluster." }
+    ],
+    "sources": ["Hektoen International - Carl von Rokitansky (1804-1881)", "LITFL Medical Eponym Library - Karel Rokitansky"]
+  },
+  {
+    "id": "zuckerkandl", "name": "Emil Zuckerkandl", "initials": "Z", "years": "1849 – 1910",
+    "field": "Austro-Hungarian anatomist",
+    "birthYear": 1849, "workStart": 1873, "workEnd": 1910,
+    "birth": { "lat": 47.6875, "lng": 17.6504, "label": "Gyor (Raab), Hungary" },
+    "work": { "lat": 48.2082, "lng": 16.3738, "label": "University of Vienna — Chair of Anatomy" },
+    "bio": "Born in Gyor, Zuckerkandl studied under Josef Hyrtl and Carl Langer at the Vienna School of Anatomy, returning there in 1873 and becoming the university's first dedicated professor of anatomy in 1888. He is considered a pioneer of clinical anatomy.",
+    "eponyms": [
+      { "name": "Organ of Zuckerkandl", "desc": "Chromaffin tissue near the aortic bifurcation, a site where pheochromocytomas can arise." },
+      { "name": "Zuckerkandl's Fascia", "desc": "The posterior layer of the renal fascia, a key surgical plane." },
+      { "name": "Zuckerkandl's Tubercle", "desc": "A posterior-lateral projection of the thyroid gland's lateral lobe." }
+    ],
+    "sources": ["Annals of Anatomy - Emil Zuckerkandl (1849-1910): Anatomist and pathologist", "Wikipedia - Emil Zuckerkandl"]
+  },
+  {
+    "id": "douglas", "name": "James Douglas", "initials": "D", "years": "1675 – 1742",
+    "field": "Scottish anatomist and man-midwife",
+    "birthYear": 1675, "workStart": 1700, "workEnd": 1742,
+    "birth": { "lat": 55.8508, "lng": -3.5675, "label": "West Calder / Baads, near Edinburgh, Scotland" },
+    "work": { "lat": 51.5072, "lng": -0.1276, "label": "London — private practice and physician to the Queen" },
+    "bio": "Born near Edinburgh, Douglas took his medical doctorate at Reims and spent most of his career in London, becoming one of Queen Caroline's physicians. His 1730 monograph on the peritoneum was one of the defining anatomical texts of the period.",
+    "eponyms": [
+      { "name": "Pouch of Douglas (rectouterine pouch)", "desc": "The peritoneal space between the uterus and rectum, a key landmark in gynecology." },
+      { "name": "Douglas's Line (linea semicircularis)", "desc": "The point where the posterior rectus sheath layer ends, important in abdominal surgery." }
+    ],
+    "sources": ["Cureus - The Anatomist James Douglas (1675-1742): His Life and Scientific Work", "RCP Museum - James Douglas"]
+  }
+];
+
+/* =========================================================================
+   LIVE DATA SOURCE — Google Sheets
+   =========================================================================
+   1. Create a Google Sheet with 3 tabs named exactly: People, Eponyms, Sources
+      (easiest: open Google Sheets > File > Import > Upload > pick the
+      who-found-it-data.xlsx file — it brings all 3 tabs in ready-made).
+   2. Click "Share" (top right) > "Anyone with the link" > Viewer.
+   3. Copy the long ID from the sheet's URL:
+      https://docs.google.com/spreadsheets/d/  >>>THIS PART<<<  /edit
+   4. Paste it below, between the quotes.
+   ========================================================================= */
+const SHEET_ID = "1PDrffy15LXTZ4hvomaXcyXrDeomxQFdsFktTAvUrL3Q";
+/* ========================================================================= */
+
+let activeId = null;
+let map = null;
+let PEOPLE = [];
+
+// Renders a person's avatar: their photo if photo_url is set, otherwise a
+// colored circle with their initials. If the photo link is broken, it falls
+// back to the initials automatically instead of showing a broken-image icon.
+function avatarHTML(p, cls){
+  if(p.photo){
+    const safe = String(p.photo).replace(/"/g, "&quot;");
+    const fallback = `this.outerHTML='<div class=&quot;${cls}&quot;>${p.initials}</div>'`;
+    return `<img src="${safe}" class="${cls}" onerror="${fallback}">`;
+  }
+  return `<div class="${cls}">${p.initials}</div>`;
+}
+
+function renderList(filter=""){
+  const listEl = document.getElementById("personList");
+  listEl.innerHTML = "";
+  document.getElementById("peopleCountLabel").textContent = `People (${PEOPLE.length})`;
+  const f = filter.trim().toLowerCase();
+  const filtered = PEOPLE.filter(p =>
+    !f ||
+    p.name.toLowerCase().includes(f) ||
+    p.eponyms.some(e => e.name.toLowerCase().includes(f))
+  );
+  if(filtered.length === 0){
+    listEl.innerHTML = '<div style="padding:14px 18px;color:var(--ink-soft);font-size:13.5px;">No matches found.</div>';
+    return;
+  }
+  filtered.forEach(p => {
+    const item = document.createElement("div");
+    item.className = "person-item" + (p.id === activeId ? " active" : "");
+    item.onclick = () => selectPerson(p.id);
+    item.innerHTML = `
+      ${avatarHTML(p, "avatar")}
+      <div>
+        <div class="p-name">${p.name}</div>
+        <span class="p-years">${p.years}</span>
+      </div>`;
+    listEl.appendChild(item);
+  });
+}
+
+function selectPerson(id, opts){
+  const updateUrl = !opts || opts.updateUrl !== false;
+  const p = PEOPLE.find(x => x.id === id);
+  if(!p) return;
+  activeId = id;
+  renderList(document.getElementById("searchBox").value);
+  renderDetail(p);
+  if(updateUrl && location.hash !== "#" + id){
+    history.pushState(null, "", "#" + id);
+  }
+}
+
+// Makes links like index.html#rokitansky shareable/bookmarkable: opening one
+// jumps straight to that person, and the back/forward buttons work normally.
+window.addEventListener("popstate", () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if(id && PEOPLE.some(p => p.id === id)){
+    selectPerson(id, { updateUrl: false });
+  }
+});
+
+// Called once, right after PEOPLE is first populated: if the page was opened
+// via a shared link (e.g. index.html#rokitansky), show that person instead
+// of defaulting to the first one in the list.
+function selectInitialPerson(){
+  const hashId = decodeURIComponent(location.hash.slice(1));
+  const startId = (hashId && PEOPLE.some(p => p.id === hashId)) ? hashId : PEOPLE[0].id;
+  selectPerson(startId, { updateUrl: false });
+}
+
+function renderDetail(p){
+  const content = document.getElementById("content");
+  const hasCoords = p.birth && p.work &&
+    p.birth.lat != null && p.birth.lng != null && p.work.lat != null && p.work.lng != null;
+  content.innerHTML = `
+    <div class="detail-header">
+      ${avatarHTML(p, "detail-avatar")}
+      <div>
+        <h2>${p.name}</h2>
+        <div class="detail-meta"><strong>${p.years}</strong> · ${p.field}</div>
+      </div>
+    </div>
+
+    <section class="block">
+      <h3>Life</h3>
+      <p class="bio-text">${p.bio}</p>
+    </section>
+
+    <section class="block">
+      <h3>Eponyms (${p.eponyms.length})</h3>
+      <div class="eponym-grid">
+        ${p.eponyms.map(e => `
+          <div class="eponym-card">
+            <h4>${e.name}</h4>
+            <p>${e.desc}</p>
+          </div>`).join("")}
+      </div>
+    </section>
+
+    <section class="block">
+      <h3>Map</h3>
+      ${hasCoords ? '<div id="map"></div>' : '<p class="bio-text" style="font-style:italic;">No coordinates on file for this person yet.</p>'}
+      <div class="map-legend">
+        <span><span class="legend-dot dot-birth"></span>Birthplace: ${p.birth.label || "unknown"}</span>
+        <span><span class="legend-dot dot-work"></span>Worked in: ${p.work.label || "unknown"}</span>
+      </div>
+    </section>
+
+    <div class="source-note">Sources: ${p.sources.join(" · ")}</div>
+  `;
+
+  if(map){ map.remove(); map = null; }
+  if(!hasCoords) return;
+
+  map = L.map('map', { scrollWheelZoom:false }).setView([
+    (p.birth.lat + p.work.lat)/2, (p.birth.lng + p.work.lng)/2
+  ], 3);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  const birthIcon = L.divIcon({className:'', html:'<div style="width:14px;height:14px;border-radius:50%;background:#2f6b4f;border:2px solid white;"></div>'});
+  const workIcon = L.divIcon({className:'', html:'<div style="width:14px;height:14px;border-radius:50%;background:#7a2e2e;border:2px solid white;"></div>'});
+
+  L.marker([p.birth.lat, p.birth.lng], {icon:birthIcon}).addTo(map).bindPopup("Birthplace: " + p.birth.label);
+  L.marker([p.work.lat, p.work.lng], {icon:workIcon}).addTo(map).bindPopup("Worked in: " + p.work.label);
+
+  const bounds = L.latLngBounds([[p.birth.lat,p.birth.lng],[p.work.lat,p.work.lng]]);
+  map.fitBounds(bounds, {padding:[40,40]});
+}
+
+document.getElementById("searchBox").addEventListener("input", (e) => {
+  renderList(e.target.value);
+});
+
+/* ---------------- Google Sheets loading (gviz JSONP) ---------------- */
+function fetchSheetTab(sheetId, tabName){
+  return new Promise((resolve, reject) => {
+    const cb = "gviz_cb_" + Math.random().toString(36).slice(2);
+    let settled = false;
+    const timeout = setTimeout(() => {
+      if(!settled){ settled = true; cleanup(); reject(new Error("timeout")); }
+    }, 12000);
+    function cleanup(){
+      clearTimeout(timeout);
+      delete window[cb];
+      if(script.parentNode) script.parentNode.removeChild(script);
+    }
+    window[cb] = (resp) => {
+      if(settled) return;
+      settled = true; cleanup(); resolve(resp);
+    };
+    const script = document.createElement("script");
+    script.src = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json;responseHandler:${cb}&sheet=${encodeURIComponent(tabName)}&headers=1`;
+    script.onerror = () => { if(!settled){ settled = true; cleanup(); reject(new Error("network error loading " + tabName)); } };
+    document.head.appendChild(script);
+  });
+}
+
+function gvizToObjects(resp, fallbackKeys){
+  // fallbackKeys: expected column names in order, used if Google fails to detect
+  // header labels (this happens on all-text-column sheets like Eponyms/Sources).
+  if(!resp || !resp.table) return [];
+  const cols = resp.table.cols.map((c, i) => {
+    const label = (c.label || "").trim();
+    if(label) return label;
+    return (fallbackKeys && fallbackKeys[i]) || "";
+  });
+  return resp.table.rows.map(row => {
+    const obj = {};
+    (row.c || []).forEach((cell, i) => {
+      const key = cols[i];
+      if(!key) return;
+      obj[key] = cell ? cell.v : null;
+    });
+    return obj;
+  }).filter(o => Object.values(o).some(v => v !== null && v !== "" && v !== undefined));
+}
+
+function toNum(v){
+  if(v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return isNaN(n) ? null : n;
+}
+
+function yearLabel(y){
+  if(y === null) return null;
+  return y < 0 ? `${-y} BC` : `${y}`;
+}
+
+function buildPeopleFromSheetRows(peopleRows, eponymRows, sourceRows){
+  const people = peopleRows.map(r => {
+    const birthYear = toNum(r.birth_year);
+    const deathYear = toNum(r.death_year);
+    const workStart = toNum(r.work_start);
+    const workEnd = toNum(r.work_end);
+    const name = (r.name || "").toString().trim();
+    let initials = (r.initials || "").toString().trim();
+    if(!initials){
+      const parts = name.split(/\s+/);
+      initials = parts.length ? parts[parts.length - 1][0].toUpperCase() : "?";
+    }
+    return {
+      id: (r.id || "").toString().trim(),
+      name,
+      initials,
+      years: `${yearLabel(birthYear) ?? "?"} – ${deathYear !== null ? yearLabel(deathYear) : "present"}`,
+      field: (r.field || "").toString().trim(),
+      birthYear, workStart, workEnd,
+      birth: { lat: toNum(r.birth_lat), lng: toNum(r.birth_lng), label: (r.birth_city || "").toString().trim() },
+      work:  { lat: toNum(r.work_lat),  lng: toNum(r.work_lng),  label: (r.work_city || "").toString().trim() },
+      bio: (r.bio || "").toString().trim(),
+      photo: (r.photo_url || "").toString().trim(),
+      eponyms: [],
+      sources: []
+    };
+  }).filter(p => p.id && p.name);
+
+  const byId = {};
+  people.forEach(p => byId[p.id] = p);
+
+  eponymRows.forEach(r => {
+    const pid = (r.person_id || "").toString().trim();
+    if(byId[pid] && r.eponym_name){
+      byId[pid].eponyms.push({ name: String(r.eponym_name).trim(), desc: (r.description || "").toString().trim() });
+    }
+  });
+
+  sourceRows.forEach(r => {
+    const pid = (r.person_id || "").toString().trim();
+    if(byId[pid] && r.source){
+      byId[pid].sources.push(String(r.source).trim());
+    }
+  });
+
+  return people;
+}
+
+function showSetupBanner(message){
+  const el = document.getElementById("setupBanner");
+  el.innerHTML = message;
+  el.style.display = "block";
+}
+
+async function loadFromGoogleSheets(){
+  if(!SHEET_ID || SHEET_ID === "PASTE_YOUR_GOOGLE_SHEET_ID_HERE"){
+    showSetupBanner(
+      "<b>Almost there.</b> This site reads its content from a Google Sheet, but no sheet is " +
+      "connected yet. Open <code>index.html</code> in a text editor, find the line that says " +
+      "<code>const SHEET_ID = \"PASTE_YOUR_GOOGLE_SHEET_ID_HERE\"</code>, and paste your own " +
+      "Google Sheet's ID between the quotes. Showing example data below in the meantime."
+    );
+    PEOPLE = FALLBACK_PEOPLE;
+    renderList();
+    selectInitialPerson();
+    return;
+  }
+  document.getElementById("content").innerHTML = '<div class="empty-state">Loading data from Google Sheets…</div>';
+  try{
+    const [peopleResp, eponymResp, sourceResp] = await Promise.all([
+      fetchSheetTab(SHEET_ID, "People"),
+      fetchSheetTab(SHEET_ID, "Eponyms"),
+      fetchSheetTab(SHEET_ID, "Sources"),
+    ]);
+    const PEOPLE_COLS = ["id","name","initials","field","birth_year","death_year","work_start","work_end",
+                         "birth_city","birth_lat","birth_lng","work_city","work_lat","work_lng","bio","photo_url"];
+    const EPONYM_COLS = ["person_id","eponym_name","description"];
+    const SOURCE_COLS = ["person_id","source"];
+    const people = buildPeopleFromSheetRows(
+      gvizToObjects(peopleResp, PEOPLE_COLS),
+      gvizToObjects(eponymResp, EPONYM_COLS),
+      gvizToObjects(sourceResp, SOURCE_COLS)
+    );
+    if(people.length === 0) throw new Error("empty");
+    PEOPLE = people;
+    renderList();
+    selectInitialPerson();
+  } catch(err){
+    showSetupBanner(
+      "<b>Couldn't load your Google Sheet.</b> Double-check: the Sheet ID is correct, the sheet " +
+      "is shared as \"Anyone with the link – Viewer\", and it has tabs named exactly " +
+      "<code>People</code>, <code>Eponyms</code>, <code>Sources</code>. Showing example data below " +
+      "in the meantime."
+    );
+    PEOPLE = FALLBACK_PEOPLE;
+    renderList();
+    selectInitialPerson();
+  }
+}
+
+loadFromGoogleSheets();
+
+/* ---------------- Tab switching ---------------- */
+function switchTab(tab){
+  const isBio = tab === "bio";
+  document.getElementById("bioLayout").style.display = isBio ? "flex" : "none";
+  document.getElementById("timelineLayout").style.display = isBio ? "none" : "block";
+  document.getElementById("searchWrap").style.display = isBio ? "block" : "none";
+  document.getElementById("tabBio").classList.toggle("active", isBio);
+  document.getElementById("tabTimeline").classList.toggle("active", !isBio);
+  if(!isBio){
+    initTimelineMap();
+    renderTimeline();
+    setTimeout(() => timelineMap && timelineMap.invalidateSize(), 50);
+  }
+}
+
+/* ---------------- Timeline map ---------------- */
+let timelineMap = null;
+let timelineMarkers = [];
+
+function buildEvents(){
+  const events = [];
+  PEOPLE.forEach(p => {
+    if(p.birthYear != null && p.birth && p.birth.lat != null && p.birth.lng != null){
+      events.push({
+        person: p.name, role: "born", year: p.birthYear,
+        lat: p.birth.lat, lng: p.birth.lng, city: p.birth.label
+      });
+    }
+    if(p.workStart != null && p.workEnd != null && p.work && p.work.lat != null && p.work.lng != null){
+      events.push({
+        person: p.name, role: "worked", yearStart: p.workStart, yearEnd: p.workEnd,
+        lat: p.work.lat, lng: p.work.lng, city: p.work.label
+      });
+    }
+  });
+  return events;
+}
+
+function filterEvents(from, to){
+  // Rebuilt from the current PEOPLE each time, since data can load asynchronously
+  // (from Google Sheets) after the page first runs.
+  return buildEvents().filter(e => {
+    if(e.role === "born") return e.year >= from && e.year <= to;
+    return e.yearEnd >= from && e.yearStart <= to;
+  });
+}
+
+function groupByLocation(events){
+  const groups = {};
+  events.forEach(e => {
+    const key = e.lat.toFixed(1) + "," + e.lng.toFixed(1);
+    if(!groups[key]) groups[key] = { lat: e.lat, lng: e.lng, city: e.city, items: [] };
+    groups[key].items.push(e);
+  });
+  return Object.values(groups);
+}
+
+function eventLine(e){
+  if(e.role === "born") return `<b>${e.person}</b> — born here (${e.year})`;
+  return `<b>${e.person}</b> — working here (${e.yearStart}–${e.yearEnd})`;
+}
+
+function initTimelineMap(){
+  if(timelineMap) return;
+  timelineMap = L.map('timelineMap').setView([48, 20], 3);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(timelineMap);
+
+  document.getElementById("yearFrom").addEventListener("input", onYearChange);
+  document.getElementById("yearTo").addEventListener("input", onYearChange);
+}
+
+function onYearChange(){
+  let from = parseInt(document.getElementById("yearFrom").value, 10);
+  let to = parseInt(document.getElementById("yearTo").value, 10);
+  if(from > to){
+    if(this && this.id === "yearFrom"){ to = from; document.getElementById("yearTo").value = to; }
+    else { from = to; document.getElementById("yearFrom").value = from; }
+  }
+  document.getElementById("yearFromValue").textContent = from;
+  document.getElementById("yearToValue").textContent = to;
+  renderTimeline();
+}
+
+function setPreset(from, to){
+  document.getElementById("yearFrom").value = from;
+  document.getElementById("yearTo").value = to;
+  document.getElementById("yearFromValue").textContent = from;
+  document.getElementById("yearToValue").textContent = to;
+  renderTimeline();
+}
+
+function renderTimeline(){
+  const from = parseInt(document.getElementById("yearFrom").value, 10);
+  const to = parseInt(document.getElementById("yearTo").value, 10);
+
+  timelineMarkers.forEach(m => timelineMap.removeLayer(m));
+  timelineMarkers = [];
+
+  const filtered = filterEvents(from, to);
+  const groups = groupByLocation(filtered);
+
+  groups.forEach(g => {
+    const radius = 9 + g.items.length * 4;
+    const marker = L.circleMarker([g.lat, g.lng], {
+      radius: radius,
+      color: "#7a2e2e",
+      weight: 2,
+      fillColor: "#a8514f",
+      fillOpacity: 0.55
+    }).addTo(timelineMap);
+
+    const html = `<div class="spot-tooltip"><b>${g.city}</b><br>` +
+      g.items.map(eventLine).join("<br>") + `</div>`;
+    marker.bindTooltip(html, { sticky: true, direction: "top" });
+    timelineMarkers.push(marker);
+  });
+
+  const summary = document.getElementById("timelineSummary");
+  summary.textContent = `Showing ${from}–${to}: ${filtered.length} event(s) across ${groups.length} location(s). Hover over a spot to see who was there.`;
+}
+</script>
+
+</body>
+</html>
